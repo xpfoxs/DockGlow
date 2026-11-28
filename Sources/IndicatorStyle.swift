@@ -347,6 +347,10 @@ struct LiveIndicator: View {
     let vertical: Bool
     private var preferences = StylePreferences()
 
+    init(vertical: Bool) {
+        self.vertical = vertical
+    }
+
     var body: some View {
         Indicator(style: preferences.style, vertical: vertical)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
