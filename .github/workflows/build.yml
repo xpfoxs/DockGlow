@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '发布版本（例如 v1.0.0），留空只编译'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -43,12 +48,20 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' &&
+       github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency:
+      group: release-${{ inputs.release_tag || github.ref_name }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v7
         with:
           path: dist
@@ -57,10 +70,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
+
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::Use a version tag such as v1.0.0 or v1.1.0-beta.1."
+            exit 1
+          fi
+
+          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            if [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" != "$GITHUB_SHA" ]]; then
+              echo "::error::The tag already points to a different commit. Use a new version or build the existing tag."
+              exit 1
+            fi
+            tag_options=(--verify-tag)
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag --generate-notes
+            tag_options=(--target "$GITHUB_SHA")
+          fi
+
+          (
+            cd dist
+            sha256sum DockGlow-macOS-arm64.zip DockGlow-macOS-x86_64.zip > SHA256SUMS.txt
+          )
+          assets=(dist/DockGlow-macOS-arm64.zip dist/DockGlow-macOS-x86_64.zip dist/SHA256SUMS.txt)
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          else
+            if [[ "$RELEASE_TAG" == *-* ]]; then
+              tag_options+=(--prerelease)
+            fi
+            gh release create "$RELEASE_TAG" "${assets[@]}" "${tag_options[@]}" --generate-notes
           fi

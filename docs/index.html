@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="下载 DockGlow，定制 macOS Dock 的运行指示器。">
+  <title>DockGlow · 下载</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: Canvas; color: CanvasText; line-height: 1.6; }
+    main { max-width: 56rem; margin: auto; padding: clamp(1.25rem, 5vw, 4rem); }
+    .intro { background: #172842; color: #f3f7ff; border-radius: 1.25rem; padding: clamp(1.25rem, 5vw, 3rem); }
+    h1 { font-size: clamp(2.3rem, 8vw, 4rem); letter-spacing: -.05em; margin: 0; line-height: 1.1; }
+    .downloads { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 1rem; }
+    .download { display: inline-block; border-radius: .5rem; background: #83ffe2; color: #102419; text-decoration: none; font-weight: 650; padding: .55rem .95rem; }
+    .resources a { color: #c7d9f5; margin-right: 1rem; }
+    figure { margin: 2rem 0 0; }
+    img { display: block; width: min(100%, 29rem); height: auto; border-radius: .75rem; }
+    figcaption { margin-top: .5rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">DockGlow</h1>
+      <p>自定义 macOS Dock 指示器的颜色、形状、位置和发光效果。</p>
+      <div class="downloads">
+        <a class="download" href="https://github.com/xpfoxs/DockGlow/releases/latest/download/DockGlow-macOS-arm64.zip">下载 Apple 芯片版</a>
+        <a class="download" href="https://github.com/xpfoxs/DockGlow/releases/latest/download/DockGlow-macOS-x86_64.zip">下载 Intel 版</a>
+      </div>
+      <p>需要 macOS 13 或更新版本。</p>
+      <div class="resources">
+        <a href="https://github.com/xpfoxs/DockGlow/releases">所有版本</a>
+        <a href="https://github.com/xpfoxs/DockGlow/releases/latest/download/SHA256SUMS.txt">SHA-256 校验值</a>
+        <a href="https://github.com/xpfoxs/DockGlow#下载与安装">安装说明</a>
+      </div>
+    </section>
+    <figure>
+      <img src="screenshots/appearance.png" width="460" height="620" alt="DockGlow 外观设置，展示实时预览、颜色和效果选项">
+      <figcaption>外观设置与实时预览</figcaption>
+    </figure>
+  </main>
+</body>
+</html>
