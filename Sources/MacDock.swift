@@ -171,6 +171,14 @@ private struct SettingsPanel: View {
     let size: CGSize
     let setStatusItemVisible: (Bool) -> Void
 
+    init(overlay: DockOverlay, loginItem: LoginItem, size: CGSize,
+         setStatusItemVisible: @escaping (Bool) -> Void) {
+        self.overlay = overlay
+        self.loginItem = loginItem
+        self.size = size
+        self.setStatusItemVisible = setStatusItemVisible
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header

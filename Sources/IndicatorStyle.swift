@@ -89,6 +89,10 @@ struct SettingsView: View {
     @AppStorage("verticalOffset") private var verticalOffset = 0.0
     private var preferences = StylePreferences()
 
+    init(editingPosition: Bool) {
+        self.editingPosition = editingPosition
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: editingPosition ? 16 : 10) {
             preview
@@ -264,6 +268,11 @@ private struct IndicatorColorEditor: View {
     let title: String
     @Binding var selection: String
     private var inputState = State<String>(initialValue: "")
+
+    init(title: String, selection: Binding<String>) {
+        self.title = title
+        self._selection = selection
+    }
 
     private var input: String {
         get { inputState.wrappedValue }
