@@ -45,7 +45,7 @@ DockGlow 使用辅助功能权限读取 Dock 图标的位置，并通过透明�
 
 ```sh
 ./build.sh
-open build/MacDock.app
+open build/DockGlow.app
 ```
 
-本地构建使用当前 Mac 的芯片架构，应用生成在 `build/MacDock.app`。
+本地构建使用当前 Mac 的芯片架构，应用生成在 `build/DockGlow.app`。

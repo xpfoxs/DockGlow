@@ -36,10 +36,9 @@ jobs:
         run: |
           set -euo pipefail
           ./build.sh
-          test "$(lipo -archs build/MacDock.app/Contents/MacOS/MacDock)" = "$EXPECTED_ARCH"
-          codesign --verify --strict build/MacDock.app
+          test "$(lipo -archs build/DockGlow.app/Contents/MacOS/DockGlow)" = "$EXPECTED_ARCH"
+          codesign --verify --strict build/DockGlow.app
           mkdir -p dist
-          mv build/MacDock.app build/DockGlow.app
           ditto -c -k --keepParent build/DockGlow.app "dist/DockGlow-macOS-${EXPECTED_ARCH}.zip"
       - uses: actions/upload-artifact@v6
         with:

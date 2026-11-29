@@ -4,7 +4,7 @@ import SwiftUI
 
 @main
 @MainActor
-final class MacDock: NSObject, NSApplicationDelegate {
+final class DockGlow: NSObject, NSApplicationDelegate {
     private let overlay = DockOverlay()
     private let loginItem = LoginItem()
     private let popover = NSPopover()
@@ -13,7 +13,7 @@ final class MacDock: NSObject, NSApplicationDelegate {
 
     static func main() {
         let app = NSApplication.shared
-        let delegate = MacDock()
+        let delegate = DockGlow()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         app.run()
