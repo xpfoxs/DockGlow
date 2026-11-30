@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: '发布版本（例如 v1.0.0），留空只编译'
+        description: '发布版本（例如 1.0.0 或 v1.0.0），留空只编译'
         required: false
         type: string
 
@@ -46,17 +46,40 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
-  release:
+  prepare-release:
     if: >-
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
       (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' &&
        github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch')
-    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Normalize and validate release tag
+        id: version
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$RELEASE_TAG" != v* ]]; then
+            RELEASE_TAG="v$RELEASE_TAG"
+          fi
+
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::Use a version such as 1.0.0, v1.0.0, or v1.1.0-beta.1."
+            exit 1
+          fi
+
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: [build, prepare-release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: release-${{ inputs.release_tag || github.ref_name }}
+      group: release-${{ needs.prepare-release.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -69,14 +92,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: |
           set -euo pipefail
-
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
-            echo "::error::Use a version tag such as v1.0.0 or v1.1.0-beta.1."
-            exit 1
-          fi
 
           if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
             if [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" != "$GITHUB_SHA" ]]; then
