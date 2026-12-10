@@ -22,6 +22,14 @@ final class DockGlow: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
+        let appMenu = NSMenu(title: "DockGlow")
+        appMenu.addItem(withTitle: "关于 DockGlow", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(withTitle: "退出 DockGlow", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let appMenuItem = NSMenuItem()
+        appMenuItem.submenu = appMenu
+        menu.addItem(appMenuItem)
+
         let edit = NSMenu(title: "编辑")
         edit.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         edit.addItem(withTitle: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
@@ -267,6 +275,10 @@ private struct SettingsPanel: View {
         .padding(.vertical, 10)
     }
 
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+    }
+
     private var generalSettings: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsCard("启动与菜单栏") {
@@ -299,6 +311,21 @@ private struct SettingsPanel: View {
                 Text("在「系统设置 → 桌面与程序坞」关闭「显示打开应用程序的指示灯」，可避免原生和自定义指示器同时出现。")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            SettingsCard("关于") {
+                HStack {
+                    Text("当前版本")
+                    Spacer()
+                    Text("v\(appVersion)")
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                Divider()
+                Button("关于 DockGlow…") {
+                    NSApp.activate(ignoringOtherApps: true)
+                    NSApp.orderFrontStandardAboutPanel(nil)
+                }
             }
         }
     }
