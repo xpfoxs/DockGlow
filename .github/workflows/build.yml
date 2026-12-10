@@ -90,7 +90,9 @@ jobs:
 
   release:
     if: >-
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'push' &&
+       (startsWith(github.ref, 'refs/tags/v') ||
+        (github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch))) ||
       (github.event_name == 'workflow_dispatch' &&
        github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch')
     needs: [resolve-version, build]
@@ -112,11 +114,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.resolve-version.outputs.tag }}
+          IS_BRANCH_PUSH: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
         run: |
           set -euo pipefail
 
           if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
             if [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" != "$GITHUB_SHA" ]]; then
+              if [[ "$IS_BRANCH_PUSH" == "true" ]]; then
+                echo "::notice::Tag $RELEASE_TAG already exists on another commit; skipping release. Bump VERSION to publish a new release."
+                exit 0
+              fi
               echo "::error::The tag already points to a different commit. Use a new version or build the existing tag."
               exit 1
             fi
