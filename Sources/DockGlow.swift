@@ -7,6 +7,7 @@ import SwiftUI
 final class DockGlow: NSObject, NSApplicationDelegate {
     private let overlay = DockOverlay()
     private let loginItem = LoginItem()
+    private let desktop = DesktopIconLayout()
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
@@ -40,6 +41,7 @@ final class DockGlow: NSObject, NSApplicationDelegate {
         menu.addItem(editItem)
         NSApp.mainMenu = menu
 
+        desktop.startIfEnabled()
         popover.behavior = .transient
         if UserDefaults.standard.object(forKey: "showsStatusItem") as? Bool ?? true {
             addStatusItem()
@@ -122,7 +124,7 @@ final class DockGlow: NSObject, NSApplicationDelegate {
     }
 
     private func settingsPanel(size: CGSize) -> SettingsPanel {
-        SettingsPanel(overlay: overlay, loginItem: loginItem, size: size) { [weak self] visible in
+        SettingsPanel(overlay: overlay, loginItem: loginItem, desktop: desktop, size: size) { [weak self] visible in
             self?.setStatusItemVisible(visible)
         }
     }
@@ -165,6 +167,7 @@ private final class LoginItem: ObservableObject {
 private enum SettingsTab: String, CaseIterable, Identifiable {
     case appearance = "外观"
     case position = "位置"
+    case desktop = "桌面"
     case general = "通用"
 
     var id: Self { self }
@@ -173,16 +176,18 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
 private struct SettingsPanel: View {
     @ObservedObject var overlay: DockOverlay
     @ObservedObject var loginItem: LoginItem
+    @ObservedObject var desktop: DesktopIconLayout
     @AppStorage("showsStatusItem") private var showsStatusItem = true
     @AppStorage("enabled") private var enabled = true
     @AppStorage("selectedSettingsTab") private var tab = SettingsTab.appearance
     let size: CGSize
     let setStatusItemVisible: (Bool) -> Void
 
-    init(overlay: DockOverlay, loginItem: LoginItem, size: CGSize,
+    init(overlay: DockOverlay, loginItem: LoginItem, desktop: DesktopIconLayout, size: CGSize,
          setStatusItemVisible: @escaping (Bool) -> Void) {
         self.overlay = overlay
         self.loginItem = loginItem
+        self.desktop = desktop
         self.size = size
         self.setStatusItemVisible = setStatusItemVisible
     }
@@ -204,6 +209,8 @@ private struct SettingsPanel: View {
                         Group {
                             if tab == .position {
                                 SettingsView(editingPosition: true)
+                            } else if tab == .desktop {
+                                desktopSettings
                             } else {
                                 generalSettings
                             }
@@ -277,6 +284,108 @@ private struct SettingsPanel: View {
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+    }
+
+    private var desktopSettings: some View {
+        let right = desktop.options.alignRight
+        return VStack(alignment: .leading, spacing: 14) {
+            SettingsCard("桌面图标") {
+                Toggle("自动排列", isOn: Binding(
+                    get: { desktop.enabled },
+                    set: { desktop.setEnabled($0) }
+                ))
+                .toggleStyle(.switch)
+                Picker("对齐方式", selection: $desktop.options.alignRight) {
+                    Text("靠左").tag(false)
+                    Text("靠右").tag(true)
+                }
+                .pickerStyle(.segmented)
+                Picker("排列方向", selection: $desktop.options.horizontal) {
+                    Text("从上到下").tag(false)
+                    Text(right ? "从右到左" : "从左到右").tag(true)
+                }
+                .pickerStyle(.segmented)
+                Text(desktop.options.horizontal
+                     ? "从主屏幕\(right ? "右" : "左")上角开始，每行排满后向下换行。"
+                     : "从主屏幕\(right ? "右" : "左")上角开始，每列排满后向\(right ? "左" : "右")换列。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            SettingsCard("排序") {
+                Picker("排序方式", selection: $desktop.options.sort.rule) {
+                    ForEach(DesktopSort.Rule.allCases, id: \.self) { rule in
+                        Text(rule.title).tag(rule)
+                    }
+                }
+                .pickerStyle(.menu)
+                if desktop.options.sort.rule != .original {
+                    let dates = [.created, .modified].contains(desktop.options.sort.rule)
+                    let sizes = desktop.options.sort.rule == .size
+                    Picker("排序顺序", selection: $desktop.options.sort.descending) {
+                        Text(dates ? "最早优先" : sizes ? "从小到大" : "升序").tag(false)
+                        Text(dates ? "最新优先" : sizes ? "从大到小" : "降序").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Toggle("文件夹优先", isOn: $desktop.options.sort.foldersFirst)
+                    .toggleStyle(.switch)
+                if let hint = sortHint {
+                    Text(hint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            SettingsCard("间距与边距") {
+                desktopSlider("水平间距", $desktop.options.columnAdjustment, -60...160)
+                desktopSlider("垂直间距", $desktop.options.rowAdjustment, -40...160)
+                Divider()
+                desktopSlider(right ? "右边距" : "左边距", $desktop.options.sideInset, 0...400)
+                desktopSlider("上边距", $desktop.options.topInset, 0...400)
+                Text("数值为相对默认布局的调整量，单位为点。负值缩小间距，过小可能导致文件名重叠。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button("恢复默认") { desktop.options = DesktopLayoutOptions() }
+                    .disabled(desktop.options == DesktopLayoutOptions())
+                Spacer()
+                Button("立即排列") { desktop.arrange() }
+                    .disabled(!desktop.enabled)
+            }
+            if let message = desktop.message {
+                Text(message)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var sortHint: String? {
+        switch desktop.options.sort.rule {
+        case .original: return "保留原有顺序，新增图标追加到末尾，重命名保留位置。"
+        case .kind: return "按图片、视频、文档等大类排列，同类按名称排序。"
+        case .fileExtension: return "按扩展名排列，例如 JPG 和 PNG 分开排列。"
+        case .size: return "按文件字节数排列，文件夹和应用包按零处理。"
+        default: return nil
+        }
+    }
+
+    private func desktopSlider(_ title: String, _ value: Binding<Int>, _ range: ClosedRange<Int>) -> some View {
+        HStack(spacing: 10) {
+            Text(title).frame(width: 60, alignment: .leading)
+            Slider(value: Binding(get: { Double(value.wrappedValue) },
+                                  set: { value.wrappedValue = Int($0.rounded()) }),
+                   in: Double(range.lowerBound)...Double(range.upperBound), step: 1) {
+                Text(title)
+            }
+            .labelsHidden()
+            Text("\(value.wrappedValue) 点")
+                .monospacedDigit()
+                .frame(width: 52, alignment: .trailing)
+            Stepper(title, value: value, in: range).labelsHidden()
+        }
     }
 
     private var generalSettings: some View {

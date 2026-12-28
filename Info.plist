@@ -11,6 +11,10 @@
     <key>CFBundleVersion</key><string>1</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>DockGlow 需要通过访达调整桌面图标的位置，实现自动靠左排列。</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>DockGlow 需要检测桌面文件的新增和删除，以便自动排列图标。</string>
     <key>LSUIElement</key><true/>
 </dict>
 </plist>

@@ -114,16 +114,35 @@ struct SettingsView: View {
                 }
             } else {
                 SettingsCard("样式", compact: true) {
-                    HStack {
-                        Text("形状")
-                        Spacer()
-                        Picker("形状", selection: preferences.$shape) {
-                            ForEach(IndicatorShape.allCases) { Text($0.rawValue).tag($0) }
+                    HStack(spacing: 8) {
+                        ForEach(IndicatorShape.allCases) { shape in
+                            let selected = preferences.shape == shape
+                            Button {
+                                preferences.shape = shape
+                            } label: {
+                                HStack(spacing: 8) {
+                                    MarkerShape(kind: shape)
+                                        .frame(width: shape == .capsule ? 20 : 9, height: 9)
+                                    Text(shape.rawValue)
+                                }
+                                .font(.body.weight(selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? Color.accentColor : .primary)
+                                .frame(maxWidth: .infinity, minHeight: 32)
+                                .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.08),
+                                            in: RoundedRectangle(cornerRadius: 8))
+                                .overlay {
+                                    if selected {
+                                        RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor.opacity(0.65))
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 220)
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("形状")
                     slider("大小", value: preferences.$size, range: 3...12)
                     Divider()
                     IndicatorColorEditor(title: "填充颜色", selection: preferences.$fill)
@@ -169,42 +188,60 @@ struct SettingsView: View {
     }
 
     private var preview: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("实时预览")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.white.opacity(0.86))
-            HStack(spacing: 22) {
+        let panel = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let dock = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return VStack(spacing: editingPosition ? 24 : 10) {
+            HStack {
+                Text("实时预览").fontWeight(.semibold)
+                Spacer()
+                if enabled {
+                    Circle().fill(Color(hex: preferences.fill)).frame(width: 8, height: 8)
+                    Text("\(preferences.shape.rawValue) · \(Int(preferences.size)) 点")
+                } else {
+                    Text("指示器已关闭")
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.white)
+            HStack(spacing: 12) {
                 previewTile("com.apple.finder", running: true)
                 previewTile("com.apple.Safari", running: true)
                 previewTile("com.apple.Notes", running: false)
+                previewTile("com.apple.Preview", running: true)
+                previewTile("com.apple.systempreferences", running: false)
             }
-            .padding(.horizontal, 23)
-            .padding(.top, editingPosition ? 10 : 5)
-            .padding(.bottom, editingPosition ? 14 : 5)
-            .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 22))
-            .overlay {
-                RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.18))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, editingPosition ? 8 : 1)
+            .padding(.horizontal, 15)
+            .padding(.top, 7)
+            .padding(.bottom, editingPosition ? 10 : 3)
+            .background(.white.opacity(0.16), in: dock)
+            .overlay { dock.strokeBorder(.white.opacity(0.28)) }
             .accessibilityHidden(true)
         }
-        .padding(editingPosition ? 16 : 11)
-        .background(
-            LinearGradient(colors: [Color(hex: "#283F61"), Color(hex: "#151D31")],
-                           startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 16)
-        )
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, editingPosition ? 30 : 14)
+        .background {
+            panel.fill(LinearGradient(colors: [Color(hex: "#183454"), Color(hex: "#171932")],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay {
+                    panel.fill(RadialGradient(colors: [Color(hex: "#138E98"), .clear],
+                                              center: .bottomLeading, startRadius: 0, endRadius: 230))
+                }
+                .overlay {
+                    panel.fill(RadialGradient(colors: [Color(hex: "#6852AC"), .clear],
+                                              center: UnitPoint(x: 0.85, y: 1.2), startRadius: 0, endRadius: 220))
+                }
+        }
     }
 
     private func previewTile(_ id: String, running: Bool) -> some View {
         VStack(spacing: 0) {
             Image(nsImage: appIcon(id))
                 .resizable()
-                .frame(width: editingPosition ? 44 : 36, height: editingPosition ? 44 : 36)
+                .frame(width: editingPosition ? 48 : 42, height: editingPosition ? 48 : 42)
             Indicator(style: preferences.style)
                 .offset(x: editingPosition ? horizontalOffset : 0, y: editingPosition ? -verticalOffset : 0)
-                .frame(width: 52, height: editingPosition ? 26 : 19)
+                .frame(width: 52, height: editingPosition ? 26 : 16)
                 .opacity(running && enabled ? 1 : 0)
         }
     }
@@ -247,16 +284,37 @@ struct SettingsCard<Content: View>: View {
         self.content = content()
     }
 
+    private var symbol: String {
+        switch title {
+        case "样式": return "paintpalette"
+        case "效果": return "sparkles"
+        case "位置微调": return "arrow.up.and.down.and.arrow.left.and.right"
+        case "桌面图标": return "desktopcomputer"
+        case "排序": return "arrow.up.arrow.down"
+        case "间距与边距": return "slider.horizontal.3"
+        case "启动与菜单栏": return "menubar.rectangle"
+        case "系统 Dock": return "dock.rectangle"
+        default: return "info.circle"
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 7 : 11) {
-            Text(title)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: compact ? 9 : 12) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 16)
+                    .accessibilityHidden(true)
+                Text(title)
+            }
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
             content
         }
-        .padding(compact ? 11 : 14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, compact ? 12 : 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.8), in: RoundedRectangle(cornerRadius: 13))
         .overlay {
             RoundedRectangle(cornerRadius: 13).strokeBorder(.primary.opacity(0.09))
                 .allowsHitTesting(false)
@@ -296,19 +354,9 @@ private struct IndicatorColorEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(title)
-                Spacer()
-                Circle().fill(Color(hex: selection)).frame(width: 12, height: 12)
-                    .accessibilityHidden(true)
-                TextField("#RRGGBB", text: inputState.projectedValue)
-                    .font(.system(.body, design: .monospaced))
-                    .frame(width: 86)
-                    .accessibilityLabel("\(title)十六进制色值")
-                    .onSubmit { input = selection }
-            }
-
-            HStack(spacing: 11) {
+            HStack(spacing: 0) {
+                Text(title).controlSize(.regular).fixedSize()
+                Spacer(minLength: 4)
                 ForEach(Self.swatches, id: \.1) { name, hex in
                     Button {
                         selection = hex
@@ -316,16 +364,30 @@ private struct IndicatorColorEditor: View {
                     } label: {
                         Circle().fill(Color(hex: hex))
                             .overlay {
-                                Circle().strokeBorder(.primary.opacity(hex == selection ? 0.85 : 0.2),
-                                                      lineWidth: hex == selection ? 2 : 1)
+                                Circle().strokeBorder(.primary.opacity(0.15))
+                                if hex == selection {
+                                    Circle().stroke(.primary, lineWidth: 1.5).padding(-2.5)
+                                }
                             }
-                            .frame(width: 23, height: 23)
+                            .frame(width: 19, height: 19)
+                            .frame(width: 25, height: 26)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(name)
                     .accessibilityLabel("\(title)：\(name)")
                     .accessibilityAddTraits(hex == selection ? .isSelected : [])
                 }
+                Spacer(minLength: 4)
+                Circle().fill(Color(hex: selection)).frame(width: 12, height: 12)
+                    .overlay { Circle().strokeBorder(.primary.opacity(0.18)) }
+                    .padding(.trailing, 4)
+                    .accessibilityHidden(true)
+                TextField("#RRGGBB", text: inputState.projectedValue)
+                    .font(.system(.body, design: .monospaced))
+                    .frame(width: 80)
+                    .accessibilityLabel("\(title)十六进制色值")
+                    .onSubmit { input = selection }
             }
 
             if normalizedInput == nil && !input.isEmpty {
